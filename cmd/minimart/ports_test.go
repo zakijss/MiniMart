@@ -540,8 +540,8 @@ func TestPortSigned(t *testing.T) {
 		if st := p.State(loadPortRecords()); st.Version != "1.2" {
 			t.Fatalf("installed version %q", st.Version)
 		}
-		if newerPort("1.2", "1.1") || !newerPort("1.2", "1.3") || newerPort("v1.2", "1.2") {
-			t.Fatal("newerPort")
+		if newerVersion("1.2", "1.1") || !newerVersion("1.2", "1.3") || newerVersion("v1.2", "1.2") {
+			t.Fatal("newerVersion")
 		}
 	})
 	bad := bytes.Replace(good, []byte("\ntrusted comment: "), []byte("\ntrusted comment: x"), 1)
@@ -549,15 +549,23 @@ func TestPortSigned(t *testing.T) {
 		t.Fatal("no trusted comment")
 	}
 	other := portZip(t, [2]string{"Roms/PORTS/Games/Signed/signed", "evil"}, [2]string{"Roms/PORTS/Shortcuts/RPG/Signed.port", "x"})
-	for name, c := range map[string]struct{ zip, sig []byte }{
-		"another zip":     {other, good},
-		"comment changed": {nil, bad},
-		"not a signature": {nil, []byte("<html>")},
-		"missing":         {nil, nil},
+	for name, c := range map[string]struct {
+		zip, sig []byte
+		unmark   bool
+	}{
+		"another zip":     {other, good, false},
+		"comment changed": {nil, bad, false},
+		"not a signature": {nil, []byte("<html>"), false},
+		"missing":         {nil, nil, false},
+		// the owner's game listed without "signed", and another zip in its place
+		"not marked signed": {other, nil, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			sd := portCard(t)
 			p, f := signedPort(t, c.zip, c.sig)
+			if c.unmark {
+				p.Signed = false
+			}
 			if _, err := installPortT(t, f, p); err == nil || !strings.Contains(err.Error(), "signature") {
 				t.Fatalf("installed: %v", err)
 			}
@@ -627,6 +635,23 @@ func TestFitKeepsShape(t *testing.T) {
 		b := Fit(image.NewRGBA(image.Rect(0, 0, c.w, c.h)), picW, picH).Bounds()
 		if b.Dx() != c.ww || b.Dy() != c.wh {
 			t.Errorf("%dx%d: got %dx%d, want %dx%d", c.w, c.h, b.Dx(), b.Dy(), c.ww, c.wh)
+		}
+	}
+}
+
+func TestOwnerRelease(t *testing.T) {
+	for _, c := range []struct {
+		p    Port
+		want bool
+	}{
+		{Port{Repo: "zakijss/EndlessSky"}, true},
+		{Port{Repo: "ZakiJSS/Armiger"}, true},
+		{Port{Zip: "https://github.com/zakijss/EndlessSky/releases/download/v1/a.zip"}, true},
+		{Port{Repo: "someone/zakijss-fan", Zip: "https://github.com/someone/x/releases/download/v1/a.zip"}, false},
+		{Port{Zip: "https://example.com/zakijss/a.zip"}, false},
+	} {
+		if got := ownerRelease(c.p); got != c.want {
+			t.Errorf("%+v: %v", c.p, got)
 		}
 	}
 }

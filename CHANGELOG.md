@@ -6,6 +6,21 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **SELECT** on Updates skips the selected version: it isn't offered again, nor counted on the home screen, until a newer one comes out. The item's own page can still install it.
+
+### Changed
+
+- Built with MiniDeck 1.3.1, for Mozilla's root certificates as of 23 November 2026.
+- A port from the owner's GitHub account installs only when its entry is marked signed, so a list that drops the mark can't skip the signature check.
+- The Updates footer reads "All" and "Check" for **Y** and **X**, to make room for **SELECT**.
+
+### Fixed
+
+- Updates offered an app at an older version than the one on the card when a catalogue lagged behind (the all-apps zip unzipped by hand before the catalogue caught up), and counted it on the home screen. An app, like a port, is offered only a newer version.
+- The boot hook that keeps a sign-in encrypted rewrites the app's `config.json` through a temporary file instead of `sed -i`, so it works with any `sed`.
+
 ## [1.6.1] - 2026-11-19
 
 ### Added

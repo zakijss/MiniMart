@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/zakijss/minideck/cache"
+	"github.com/zakijss/minideck/ui"
 )
 
 // TestFindAndApplyUpdates: an app catalogue and a ports list served
@@ -32,6 +33,7 @@ func TestFindAndApplyUpdates(t *testing.T) {
 		b, _ := json.Marshal(map[string]any{"name": "Test", "apps": []map[string]any{
 			{"name": "Rack", "folder": "Rack", "zip": srvURL + "/rack.zip", "sha256": sumOf(appZip), "version": rackVersion, "strip": "App/", "size": len(appZip)},
 			{"name": "Same", "folder": "Same", "zip": srvURL + "/same.zip", "sha256": strings.Repeat("a", 64), "version": "2.0"},
+			{"name": "Ahead", "folder": "Ahead", "zip": srvURL + "/a.zip", "sha256": strings.Repeat("a", 64), "version": "2.0"},
 			{"name": "Unknown", "folder": "Unknown", "zip": srvURL + "/u.zip", "sha256": strings.Repeat("a", 64), "version": "2.0"},
 			{"name": "NotHere", "folder": "NotHere", "zip": srvURL + "/n.zip", "sha256": strings.Repeat("a", 64), "version": "2.0"},
 			{"name": "MiniMart", "folder": "MiniMart", "zip": srvURL + "/self.zip", "sha256": sumOf(selfZip), "version": "1.1.0", "strip": "App/"},
@@ -80,6 +82,7 @@ func TestFindAndApplyUpdates(t *testing.T) {
 	inst("Rack", "1.0.0")
 	os.WriteFile(filepath.Join(sd, "App/Rack/settings.json"), []byte("mine"), 0o644)
 	inst("Same", "v2.0")
+	inst("Ahead", "2.1") // newer on the card than in the catalogue: no downgrade offered
 	inst("Unknown", "")
 	inst("MiniMart", "1.0.0")
 	savePortRecords(map[string]portRecord{"a/g#G": {Name: "G", Version: "1"}})
@@ -113,6 +116,17 @@ func TestFindAndApplyUpdates(t *testing.T) {
 	ups, _ = f.findUpdates(src)
 	if got := updateNames(ups); got != "Community app MiniMart 1.0.0->1.1.0" || !ups[0].self() {
 		t.Fatalf("after updating: %s", got)
+	}
+	// Skipped, that version isn't offered again; another one is.
+	if err := skip(ups[0]); err != nil {
+		t.Fatal(err)
+	}
+	if ups, _ = f.findUpdates(src); len(ups) != 0 {
+		t.Fatalf("after skipping: %s", updateNames(ups))
+	}
+	os.WriteFile(skippedPath(), []byte(`{"app:MiniMart":"1.0.5"}`), 0o644)
+	if ups, _ = f.findUpdates(src); updateNames(ups) != "Community app MiniMart 1.0.0->1.1.0" {
+		t.Fatalf("an older skip: %s", updateNames(ups))
 	}
 }
 
@@ -235,5 +249,40 @@ func TestVersionLess(t *testing.T) {
 		if got := versionLess(c.a, c.b); got != c.less {
 			t.Errorf("versionLess(%q, %q) = %v, want %v", c.a, c.b, got, c.less)
 		}
+	}
+}
+
+// The home screen's count leaves out an app the card already has a newer
+// version of than the last check found.
+func TestPendingSkipsDowngrades(t *testing.T) {
+	sd := portCard(t)
+	for f, v := range map[string]string{"Old": "1.0.0", "Ahead": "2.1"} {
+		d := filepath.Join(sd, "App", f)
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "config.json"), []byte("{}"), 0o644)
+		os.WriteFile(filepath.Join(d, "version.txt"), []byte(v+"\n"), 0o644)
+	}
+	n := updateNote{Checked: time.Now(), Items: []noteItem{{Folder: "Old", Available: "1.1.0"}, {Folder: "Ahead", Available: "2.0"}}}
+	if c := n.pending(); c != 1 {
+		t.Fatalf("pending %d, want 1", c)
+	}
+}
+
+// SELECT on Updates, confirmed, skips the selected version and takes it
+// off the list and the home screen's count.
+func TestUpdatesSelectSkips(t *testing.T) {
+	scr, _ := lookScreen(t)
+	portCard(t)
+	ups := []update{
+		{Kind: "Community app", Name: "A", Available: "2.0", app: &App{Folder: "A"}},
+		{Kind: "Port", Name: "P", Available: "1.1", port: &Port{Name: "P", Repo: "x/p"}},
+	}
+	s := &store{scr: scr, input: presses(ui.Down, ui.Select, ui.A, ui.B), poke: make(chan struct{}, 1)}
+	s.updateList(func() ([]update, []error) { return append([]update(nil), ups...), nil })
+	if m := loadSkipped(); len(m) != 1 || m["port:x/p#P"] != "1.1" {
+		t.Fatalf("skipped %v", m)
+	}
+	if n := loadNote(); len(n.Items) != 1 || n.Items[0].Name != "A" {
+		t.Fatalf("note %+v", n.Items)
 	}
 }

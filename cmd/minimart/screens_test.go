@@ -138,6 +138,16 @@ func TestScreens(t *testing.T) {
 	shot("apps-6-confirm", func(s *store) { s.confirmInstall(pick("RomManager"), false) })
 	shot("apps-7-confirm-plain", func(s *store) { s.confirmInstall(pick("PocketFeeds"), false) })
 	shot("apps-8-detail-own", func(s *store) { s.appDetail(own[1]) })
+	ups := []update{
+		{Kind: "MiniDeck app", Name: "MiniRack", Installed: "1.0.0", Available: "1.1.0", app: &own[0], size: 3100000},
+		{Kind: "Community app", Name: "Carrier", Installed: "0.1.0", Available: "0.2.0", app: &carrier, size: 2700000},
+		{Kind: "Port", Name: "Undertale", Installed: "1.0", Available: "1.1", port: &Port{Name: "Undertale"}, size: 41000000},
+	}
+	shot("updates-1-list", func(s *store) {
+		s.updateList(func() ([]update, []error) { return ups, nil })
+	})
+	shot("updates-2-confirm-all", func(s *store) { s.confirmUpdates(ups) })
+	os.Remove(notePath())
 
 	// Ports, from the list compiled in (the published one is offline here)
 	ps, err := ParsePorts(builtinPorts, "MiyooMini Ports")

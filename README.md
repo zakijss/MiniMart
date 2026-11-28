@@ -27,7 +27,7 @@ Needs a Miyoo Mini Plus on Onion OS 4.4, with Wi-Fi. Other devices and firmwares
 
 Lists sort by name, newest, size or (apps) category. An app's page shows its README and how much room it takes on the card once installed; pages that install something show the free space and what the install needs. **START** on Apps and Ports downloads the lists again, and **L2**/**R2** jump to the top or bottom of any list.
 
-**Updates**, at the top of the home screen, checks for newer versions of everything MiniMart installed. **A** shows what changed since the installed version (from the release's `CHANGELOG.md`) and updates it; **Y** updates all of them. An app's new files are all written beside the installed ones before any is replaced, so a full card or a bad zip leaves the installed app as it was. Updates keep each app's settings. Themes, icon packs and homebrew games have no versions, so they aren't checked.
+**Updates**, at the top of the home screen, checks for newer versions of everything MiniMart installed. **A** shows what changed since the installed version (from the release's `CHANGELOG.md`) and updates it; **Y** updates all of them. **SELECT** skips a version you don't want; a newer one is offered as usual. An app's new files are all written beside the installed ones before any is replaced, so a full card or a bad zip leaves the installed app as it was. Updates keep each app's settings. Themes, icon packs and homebrew games have no versions, so they aren't checked.
 
 ### Community apps
 

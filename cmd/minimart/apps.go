@@ -850,7 +850,8 @@ case "$L" in
         # an update brought a new config.json: keep its launch command for
         # the wrapper, then point the menu entry at the wrapper
         printf '%s\n' "$L" > "$A/.store-launch.tmp" && mv -f "$A/.store-launch.tmp" "$A/.store-launch" &&
-            sed -i 's#"launch"[[:space:]]*:[[:space:]]*"[^"]*"#"launch": "./secure-launch.sh"#' "$A/config.json"
+            sed 's#"launch"[[:space:]]*:[[:space:]]*"[^"]*"#"launch": "./secure-launch.sh"#' "$A/config.json" > "$A/config.json.tmp" &&
+            mv -f "$A/config.json.tmp" "$A/config.json"
         ;;
 esac
 [ -f "$A/$S" ] && sh "$A/secure-launch.sh" seal

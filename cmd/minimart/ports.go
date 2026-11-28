@@ -170,6 +170,8 @@ func (p Port) installErr() error {
 		return errors.New("the list gives no checksum for it")
 	case len(p.Games) == 0:
 		return errors.New("its release has no shortcut for Onion's Ports list")
+	case ownerRelease(p) && !p.Signed:
+		return errors.New("the owner's games install only with a signature, and this entry has none")
 	}
 	if u, err := url.Parse(p.Zip); err != nil || u.Scheme != "https" || u.Host == "" {
 		return errors.New("its download address isn't https")
@@ -183,6 +185,16 @@ func (p Port) installErr() error {
 		}
 	}
 	return nil
+}
+
+// ownerRelease reports whether the port comes from the owner's GitHub
+// account, whose games are all signed: an entry for one that isn't marked
+// signed (a list changed on its way, or another list naming it) would skip
+// the signature check, so it isn't installed.
+func ownerRelease(p Port) bool {
+	owner := func(s string) bool { return strings.HasPrefix(strings.ToLower(s), "zakijss/") }
+	zip := strings.TrimPrefix(strings.TrimPrefix(p.Zip, "https://"), "github.com/")
+	return owner(p.Repo) || (zip != p.Zip && owner(zip))
 }
 
 // key names the port in the store's records.
@@ -472,8 +484,10 @@ func portVersion(rec, versionFile string) string {
 	return rec
 }
 
-// newerPort reports whether avail is an update for the installed version.
-func newerPort(have, avail string) bool {
+// newerVersion reports whether avail is an update for the installed
+// version: a different version that isn't older, so a catalogue that lags
+// behind what is on the card never offers a downgrade.
+func newerVersion(have, avail string) bool {
 	return !sameVersion(have, avail) && !versionLess(avail, have)
 }
 

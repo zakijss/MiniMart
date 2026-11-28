@@ -78,11 +78,11 @@ func (n updateNote) pending() int {
 				continue
 			}
 			a := App{Folder: it.Folder}
-			if a.Installed() && !sameVersion(a.InstalledVersion(), it.Available) {
+			if a.Installed() && newerVersion(a.InstalledVersion(), it.Available) {
 				c++
 			}
 		case it.Port != "":
-			if r, ok := recs[it.Port]; ok && newerPort(portVersion(r.Version, it.VersionFile), it.Available) {
+			if r, ok := recs[it.Port]; ok && newerVersion(portVersion(r.Version, it.VersionFile), it.Available) {
 				c++
 			}
 		}

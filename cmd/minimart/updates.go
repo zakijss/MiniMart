@@ -7,12 +7,18 @@ package main
 // games have no versions in their repositories, so they aren't listed.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
+	"log"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/zakijss/minideck/appdir"
+	"github.com/zakijss/minideck/atomicfile"
 	"github.com/zakijss/minideck/tnet"
 	"github.com/zakijss/minideck/ui"
 )
@@ -27,6 +33,39 @@ type update struct {
 	port      *Port
 	size      int64
 	ref       string // the git ref the app's update is built from (readmeRef)
+}
+
+// id names the installed item in updates-skipped.json.
+func (u update) id() string {
+	if u.app != nil {
+		return "app:" + u.app.Folder
+	}
+	return "port:" + u.port.key()
+}
+
+func skippedPath() string { return filepath.Join(appdir.Dir(), "updates-skipped.json") }
+
+// loadSkipped is the version of each item the user chose to skip.
+func loadSkipped() map[string]string {
+	m := map[string]string{}
+	if err := loadJSON(skippedPath(), &m); err != nil {
+		log.Print(err)
+	}
+	if m == nil {
+		m = map[string]string{}
+	}
+	return m
+}
+
+// skip keeps u's version out of Updates; a newer one is offered again.
+func skip(u update) error {
+	m := loadSkipped()
+	m[u.id()] = u.Available
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(skippedPath(), b, 0644)
 }
 
 // self reports whether the update is MiniMart itself.
@@ -68,7 +107,7 @@ func (f *fetcher) findUpdates(ss []Source) ([]update, []error) {
 			avail, size = m.Version, m.Assets.Zip.Size
 			ref = readmeRef(App{Repo: a.Repo, Zip: m.Assets.Zip.URL})
 		}
-		if avail == "" || sameVersion(have, avail) {
+		if avail == "" || !newerVersion(have, avail) {
 			continue
 		}
 		kind := "Community app"
@@ -86,11 +125,13 @@ func (f *fetcher) findUpdates(ss []Source) ([]update, []error) {
 		p := ports[i]
 		r, ok := recs[p.key()]
 		have := portVersion(r.Version, p.VersionFile)
-		if !ok || !p.Installable() || !newerPort(have, p.Version) {
+		if !ok || !p.Installable() || !newerVersion(have, p.Version) {
 			continue
 		}
 		out = append(out, update{Kind: "Port", Name: p.Name, Installed: have, Available: p.Version, port: &p, size: p.Size})
 	}
+	skipped := loadSkipped()
+	out = slices.DeleteFunc(out, func(u update) bool { return sameVersion(skipped[u.id()], u.Available) })
 	// MiniDeck's apps first, then community apps, then ports; MiniMart
 	// itself last, so Update all finishes the others with the running copy.
 	rank := func(u update) int {
@@ -153,14 +194,20 @@ func (s *store) apply(u update, p func(int64, int64)) (string, error) {
 	return u.port.Version, nil
 }
 
-// updates checks for updates and lists them: A shows what's new in the one
-// selected and updates it, Y updates all of them after asking once.
+// updates checks for updates and lists them.
 func (s *store) updates() {
+	s.updateList(func() ([]update, []error) { return s.f.findUpdates(s.src) })
+}
+
+// updateList lists what find returns: A shows what's new in the one
+// selected and updates it, Y updates all of them after asking once, SELECT
+// skips the selected version.
+func (s *store) updateList(find func() ([]update, []error)) {
 	var list []update
 	var errs []error
 	check := func() {
 		s.load("Checking for updates", func() ([]Item, error) {
-			list, errs = s.f.findUpdates(s.src)
+			list, errs = find()
 			return nil, nil
 		})
 		if len(list) > 0 || len(errs) == 0 {
@@ -194,7 +241,7 @@ func (s *store) updates() {
 		l.Sel = min(l.Sel, len(items)-1)
 		free, _ := spaceText(0)
 		top := sc.StaticFrame("Updates", fmt.Sprintf("%d available · %s%s", len(list), free, note),
-			ui.Hint{Button: "A", Label: "Update"}, ui.Hint{Button: "Y", Label: "Update all"}, ui.Hint{Button: "X", Label: "Check again"}, ui.Hint{Button: "B", Label: "Back"})
+			ui.Hint{Button: "A", Label: "Update"}, ui.Hint{Button: "Y", Label: "All"}, ui.Hint{Button: "X", Label: "Check"}, ui.Hint{Button: "SELECT", Label: "Skip"}, ui.Hint{Button: "B", Label: "Back"})
 		l.Draw(sc, image.Rect(20, top, ui.W-26, ui.H-58))
 		sc.Present()
 		ev, ok := s.next()
@@ -210,6 +257,19 @@ func (s *store) updates() {
 			if s.whatsNew(list[l.Sel]) {
 				s.runUpdates(list[l.Sel : l.Sel+1])
 				check()
+			}
+		case ui.Select:
+			u := list[l.Sel]
+			if s.scr.Confirm(s.input, "Skip "+u.Name+" "+versionLabel(u.Available)+"?", "Updates won't offer this version again. A newer one is offered as usual, and its own page can still install this one.", "Skip") {
+				if err := skip(u); err != nil {
+					s.scr.Notice(s.input, "Updates", "Couldn't save that: "+err.Error())
+					continue
+				}
+				list = slices.Delete(list, l.Sel, l.Sel+1)
+				saveNote(list, time.Now())
+				if len(list) == 0 {
+					return
+				}
 			}
 		case ui.Y:
 			if s.confirmUpdates(list) {
