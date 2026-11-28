@@ -12,7 +12,7 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
-- Built with MiniDeck 1.3.1, for Mozilla's root certificates as of 23 November 2026.
+- Built with MiniDeck 1.3.2, for Mozilla's root certificates as of 23 November 2026.
 - A port from the owner's GitHub account installs only when its entry is marked signed, so a list that drops the mark can't skip the signature check.
 - The Updates footer reads "All" and "Check" for **Y** and **X**, to make room for **SELECT**.
 
