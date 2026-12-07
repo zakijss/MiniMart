@@ -831,8 +831,22 @@ func (p *pendingGame) Install() ([]string, error) {
 		}
 		names = append(names, r.name)
 	}
-	for _, r := range roms {
+	for i, r := range roms {
 		if err := os.Rename(r.from, filepath.Join(dir, r.name)); err != nil {
+			// a card that filled partway: record what did move, so a retry
+			// may replace it and Remove can delete it
+			if i > 0 {
+				rec := prev
+				rec.System, rec.URL = sys.Folder, g.URL
+				rec.Files = slices.Clone(prev.Files)
+				for _, n := range names[:i] {
+					if !slices.Contains(rec.Files, n) {
+						rec.Files = append(rec.Files, n)
+					}
+				}
+				recs[g.key()] = rec
+				saveRecords(recs)
+			}
 			return nil, err
 		}
 	}

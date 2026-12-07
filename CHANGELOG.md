@@ -6,6 +6,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An HTTPS error caused by the device's clock being behind now says so, with the date the device thinks it is and how to set the clock (MiniDeck 1.3.3). This was the "Bad/old HTTPS Cert" error in [#5](https://github.com/zakijss/MiniMart/issues/5).
+- If the card filled while a game with several files was being moved into Roms, the files already moved weren't recorded, and installing it again refused with "there's already a ... in Roms". They are now recorded, so a second try replaces them and Remove deletes them.
+
 ## [1.7.0] - 2026-11-28
 
 ### Added

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -390,5 +391,39 @@ func TestRomsFromZipLimits(t *testing.T) {
 	defer r.Close()
 	if _, err := unpackFile(r.File[0], filepath.Join(dir, "x"), 3); err == nil {
 		t.Error("a file over the limit unpacked")
+	}
+}
+
+// A move that fails partway records the ROMs already moved, so the retry
+// replaces them instead of refusing.
+func TestInstallGamePartialMove(t *testing.T) {
+	sd := t.TempDir()
+	t.Setenv("STORE_SDCARD", sd)
+	t.Setenv("MINIDECK_APPDIR", t.TempDir())
+	zipped := makeZip(t, map[string]string{"a.gb": "A", "b.gb": "B"})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(zipped) }))
+	defer srv.Close()
+	f := &fetcher{http: srv.Client(), cache: cache.New(t.TempDir())}
+	g := Game{ID: "two", Title: "Two", System: "GB", License: "MIT", URL: srv.URL + "/two.zip", Repo: "r"}
+	romDir := filepath.Join(sd, "Roms", "GB")
+	block := filepath.Join(romDir, "b.gb") // a folder where b.gb goes: its move fails
+	os.MkdirAll(filepath.Join(block, "x"), 0755)
+	saveRecords(map[string]gameRecord{g.key(): {System: "GB", Files: []string{"b.gb"}}})
+	p, err := f.DownloadGame(g, func(int64, int64) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Install(); err == nil {
+		t.Fatal("the move into a folder succeeded")
+	}
+	if files := loadRecords()[g.key()].Files; !slices.Contains(files, "a.gb") {
+		t.Fatalf("a.gb moved but not recorded: %q", files)
+	}
+	os.RemoveAll(block)
+	if p, err = f.DownloadGame(g, func(int64, int64) {}); err != nil {
+		t.Fatal(err)
+	}
+	if names, err := p.Install(); err != nil || len(names) != 2 {
+		t.Fatalf("retry: %v %q", err, names)
 	}
 }
