@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-07
+
 ### Fixed
 
 - An HTTPS error caused by the device's clock being behind now says so, with the date the device thinks it is and how to set the clock (MiniDeck 1.3.3). This was the "Bad/old HTTPS Cert" error in [#5](https://github.com/zakijss/MiniMart/issues/5).
@@ -146,7 +148,8 @@ All notable changes are listed here. The format follows
 - The community apps list is built by `tools/catalog` from GitHub and published every day on the `catalog` release; MiniMart falls back to the copy built into it.
 - Ports that need your own game file: MiniMart finds a matching copy on the card or in your own game files folder, or lets you pick one, and copies it into place. It never downloads game data.
 
-[Unreleased]: https://github.com/zakijss/MiniMart/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/zakijss/MiniMart/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/zakijss/MiniMart/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/zakijss/MiniMart/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/zakijss/MiniMart/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/zakijss/MiniMart/compare/v1.5.1...v1.6.0
