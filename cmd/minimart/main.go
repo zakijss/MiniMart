@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"log"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -51,6 +52,7 @@ func main() {
 	s := &store{scr: scr, input: ui.Input(), f: &fetcher{http: tnet.Client(20 * time.Second), cache: c},
 		poke: make(chan struct{}, 1), thumbs: map[string]image.Image{}, loading: map[string]bool{}, sem: make(chan struct{}, 2),
 		src: LoadSources()}
+	os.RemoveAll(stagingDir()) // downloads cut off by a power cut or a crash: nothing uses them
 	scr.AskAnalytics(s.input, appName)
 	s.checkInBackground(time.Now())
 	s.home()
