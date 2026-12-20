@@ -350,6 +350,9 @@ func (s *store) runUpdates(list []update) {
 		})
 		if err != nil {
 			failed = append(failed, u.Name+": "+tnet.Explain(err).Error())
+			if err == errCancelled { // B stops the rest too
+				break
+			}
 			continue
 		}
 		done = append(done, u.Name+" "+versionLabel(ver))

@@ -128,6 +128,9 @@ func activeName(icons bool) string {
 type fetcher struct {
 	http  *http.Client
 	cache *cache.Disk
+	// job is the context of the download on the progress screen, which B
+	// cancels (nil: none is).
+	job atomic.Pointer[context.Context]
 }
 
 // statusError is a server's answer other than 200 OK.
@@ -562,7 +565,11 @@ func (b *stallBody) Close() error {
 // Wi-Fi; this one has no overall limit and gives up only when the data
 // stops arriving (and on the transport's own connect and header timeouts).
 func (f *fetcher) getLong(u string) (*http.Response, error) {
-	ctx, cancel := context.WithCancel(context.Background())
+	parent := context.Background()
+	if p := f.job.Load(); p != nil {
+		parent = *p
+	}
+	ctx, cancel := context.WithCancel(parent)
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		cancel()

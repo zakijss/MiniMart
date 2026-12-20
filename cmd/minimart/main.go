@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -457,9 +458,21 @@ func (s *store) install(it Item) error {
 	return s.progress("Installing", it.Title(), func(p func(int64, int64)) error { return s.f.Install(it, p) })
 }
 
+// errCancelled is a download stopped with B.
+var errCancelled = errors.New("cancelled")
+
 // progress runs work, showing a progress bar fed by the callback it gets.
-// Presses made meanwhile are dropped, so none acts on the screen after it.
+// Presses made meanwhile are dropped, so none acts on the screen after it,
+// except B, which stops the download. Work that was past its download by
+// then finishes, and counts as done; a stopped one returns errCancelled,
+// having left nothing installed.
 func (s *store) progress(title, name string, work func(func(int64, int64)) error) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if s.f != nil {
+		s.f.job.Store(&ctx)
+		defer s.f.job.Store(nil)
+	}
 	var mu sync.Mutex
 	var done, total int64
 	errc := make(chan error, 1)
@@ -492,14 +505,24 @@ func (s *store) progress(title, name string, work func(func(int64, int64)) error
 		}
 		sc.Bar(bar, frac, ui.Text)
 		sc.TextCenter(ui.W/2, 256, progressLabel(d, t, rate), ui.Small, ui.Muted)
+		if ctx.Err() != nil {
+			sc.TextCenter(ui.W/2, 300, "Cancelling…", ui.Small, ui.Muted)
+		} else {
+			sc.Footer(ui.Hint{Button: "B", Label: "Cancel"})
+		}
 		sc.Present()
 		select {
 		case err := <-errc:
 			drain(s.input)
+			if err != nil && ctx.Err() != nil {
+				return errCancelled
+			}
 			return err
-		case _, ok := <-in:
+		case ev, ok := <-in:
 			if !ok {
 				in = nil
+			} else if ev.Pressed && ev.Button == ui.B {
+				cancel()
 			}
 		case <-time.After(150 * time.Millisecond):
 		}
