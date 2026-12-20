@@ -806,8 +806,11 @@ func (pp *pendingPort) Install(progress func(done, total int64)) ([]PortGame, er
 		done += n
 		progress(done, total)
 		if err != nil {
-			// Record what was written so far, so Remove can clean up.
-			recs[p.key()] = portRecord{Name: p.Name, Version: p.Version, SHA256: p.SHA256, Files: mergeFiles(prevFiles, written), Shortcuts: shortcutsOf(p), Date: time.Now().Format("2 Jan 2006")}
+			prev := recs[p.key()]
+			// Record what was written so far, so Remove can clean up, under
+			// the version that was there before (none on a first install): a
+			// half-unpacked port must not read as this version installed.
+			recs[p.key()] = portRecord{Name: p.Name, Version: prev.Version, SHA256: prev.SHA256, Files: mergeFiles(prevFiles, written), Shortcuts: shortcutsOf(p), Date: time.Now().Format("2 Jan 2006")}
 			savePortRecords(recs)
 			return nil, fmt.Errorf("unpacking %s: %w", path.Base(e.rel), err)
 		}

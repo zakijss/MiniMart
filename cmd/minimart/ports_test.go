@@ -655,3 +655,26 @@ func TestOwnerRelease(t *testing.T) {
 		}
 	}
 }
+
+// An unpack that fails part-way is on record, so Remove can clean up, but
+// not as this version installed.
+func TestPortFailedUnpackNotInstalled(t *testing.T) {
+	sd := portCard(t)
+	ports := filepath.Join(sd, "Roms", "PORTS")
+	// a file where the zip needs a folder
+	os.WriteFile(filepath.Join(ports, "Imgs"), []byte("x"), 0o644)
+	z := portZip(t,
+		[2]string{"Roms/PORTS/Games/Ski/ski", "binary"},
+		[2]string{"Roms/PORTS/Imgs/Ski.png", "png"},
+	)
+	srv, f := portServer(t, map[string][]byte{"/ski.zip": z})
+	p := Port{Name: "SkiFree", Assets: "free", Repo: "a/ski", Version: "1.0", Zip: srv.URL + "/ski.zip", SHA256: sumOf(z), Size: int64(len(z)), Unpacked: 100,
+		Root: "Roms/PORTS/", Games: []PortGame{{Shortcut: "Ski", Dir: "Ski", Data: "ski", Shipped: true}}}
+	if _, err := installPortT(t, f, p); err == nil {
+		t.Fatal("unpacked over a file")
+	}
+	r, ok := loadPortRecords()[p.key()]
+	if !ok || r.Version != "" || r.SHA256 != "" {
+		t.Fatalf("record after a failed unpack: %+v", r)
+	}
+}
