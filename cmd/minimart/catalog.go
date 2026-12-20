@@ -737,17 +737,44 @@ func Unzip(zipPath, dir string) error {
 }
 
 // Install puts a theme zip in Themes/ (Theme Switcher unpacks it when it's
-// applied, as with Onion's own themes) or unpacks an icon pack into Icons/.
+// applied, as with Onion's own themes) or installs an icon pack into Icons/.
+// An icon pack is downloaded and unpacked in the staging folder first, and
+// its folder replaces the installed one only once that worked, so a failed
+// or cancelled update leaves the old pack whole.
 func (f *fetcher) Install(it Item, progress func(done, total int64)) error {
 	if !it.Icons {
 		return f.Download(it.ZipURL(), filepath.Join(sdcard(), "Themes", it.Name+".zip"), progress)
 	}
-	tmp := filepath.Join(sdcard(), "Icons", "."+it.Name+".zip")
-	if err := f.Download(it.ZipURL(), tmp, progress); err != nil {
+	if err := os.MkdirAll(stagingDir(), 0755); err != nil {
 		return err
 	}
-	defer os.Remove(tmp)
-	return Unzip(tmp, filepath.Join(sdcard(), "Icons"))
+	stage := filepath.Join(stagingDir(), "icons-"+slugify(it.Name))
+	defer os.RemoveAll(stage)
+	defer os.Remove(stage + ".zip")
+	if err := f.Download(it.ZipURL(), stage+".zip", progress); err != nil {
+		return err
+	}
+	if err := Unzip(stage+".zip", stage); err != nil {
+		return err
+	}
+	pack := filepath.Join(stage, it.Name)
+	if fi, err := os.Stat(pack); err != nil || !fi.IsDir() {
+		return errors.New("the download doesn't hold the pack's folder: not installed")
+	}
+	dst := filepath.Join(sdcard(), "Icons", it.Name)
+	if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+		return err
+	}
+	old := filepath.Join(stagingDir(), "icons-old-"+slugify(it.Name))
+	os.RemoveAll(old)
+	if err := os.Rename(dst, old); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(pack, dst); err != nil {
+		os.Rename(old, dst) // the old pack back
+		return err
+	}
+	return os.RemoveAll(old)
 }
 
 // Remove deletes an installed theme (zip, folder and preview) or icon pack.

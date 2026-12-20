@@ -390,3 +390,45 @@ func TestHandleJumps(t *testing.T) {
 		t.Errorf("R2 on an empty list: Sel %d", empty.Sel)
 	}
 }
+
+// An icon pack is unpacked in the staging folder and replaces the
+// installed one whole; a download without the pack's folder leaves the
+// installed one as it was.
+func TestIconPackStaged(t *testing.T) {
+	sd := t.TempDir()
+	t.Setenv("STORE_SDCARD", sd)
+	old := filepath.Join(sd, "Icons", "Pixel", "stale.png")
+	os.MkdirAll(filepath.Dir(old), 0755)
+	os.WriteFile(old, []byte("old"), 0644)
+	good := makeZip(t, map[string]string{"Pixel/gb.png": "new"})
+	bad := makeZip(t, map[string]string{"Other/gb.png": "new"})
+	body := good
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) }))
+	defer srv.Close()
+	f := &fetcher{http: srv.Client(), cache: cache.New(t.TempDir())}
+	it := Item{Base: srv.URL + "/", Name: "Pixel", Icons: true}
+
+	body = bad
+	if err := f.Install(it, func(int64, int64) {}); err == nil {
+		t.Fatal("installed a zip without the pack's folder")
+	}
+	if b, _ := os.ReadFile(old); string(b) != "old" {
+		t.Fatal("the installed pack was touched")
+	}
+	body = good
+	if err := f.Install(it, func(int64, int64) {}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(sd, "Icons", "Pixel", "gb.png")); string(b) != "new" {
+		t.Fatal("new pack not installed")
+	}
+	if _, err := os.Stat(old); err == nil {
+		t.Error("a file of the old pack is left")
+	}
+	if ents, _ := os.ReadDir(stagingDir()); len(ents) != 0 {
+		t.Errorf("staging left: %v", ents)
+	}
+	if ents, _ := os.ReadDir(filepath.Join(sd, "Icons")); len(ents) != 1 {
+		t.Errorf("Icons holds %v", ents)
+	}
+}
