@@ -432,3 +432,19 @@ func TestIconPackStaged(t *testing.T) {
 		t.Errorf("Icons holds %v", ents)
 	}
 }
+
+// Search keeps the themes and icon packs whose names have the words typed,
+// in any case; the home row for it opens it.
+func TestSearchByName(t *testing.T) {
+	list := []Item{{Name: "Hippo Stock"}, {Name: "Pixel by Jeltron", Icons: true}, {Name: "Silky by DiMo"}}
+	got := named(list, "pIx")
+	if len(got) != 1 || got[0].Name != "Pixel by Jeltron" {
+		t.Fatalf("pix: %+v", got)
+	}
+	if got := named(list, "by"); len(got) != 2 {
+		t.Fatalf("by: %+v", got)
+	}
+	if homeItems()[4].Label != "Search" || homeScreens[4] != "Search" {
+		t.Error("the Search row and its name in usage data differ")
+	}
+}

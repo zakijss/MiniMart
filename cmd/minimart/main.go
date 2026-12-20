@@ -94,6 +94,7 @@ func homeItems() []ui.Item {
 		{Label: "Featured themes", Sub: "Picked by the Onion team", Icon: "star", Chevron: true},
 		{Label: "All themes", Sub: "Over 200 from the community", Icon: "list", Chevron: true},
 		{Label: "Icon packs", Sub: "New icons for the menus", Icon: "gear", Chevron: true},
+		{Label: "Search", Sub: "Themes and icon packs by name", Icon: "eye", Chevron: true},
 		{Label: "Apps", Sub: "MiniDeck's apps and community apps", Icon: "plus", Chevron: true},
 		{Label: "Homebrew games", Sub: "Free games their authors let you download", Icon: "play", Chevron: true},
 		{Label: "Ports", Sub: "PC games ported to the Miyoo", Icon: "dice", Chevron: true},
@@ -104,8 +105,8 @@ func homeItems() []ui.Item {
 	}
 }
 
-// homeScreens names rows 0 to 7 of the home list in usage data.
-var homeScreens = []string{"Updates", "Featured themes", "All themes", "Icon packs", "Apps", "Homebrew games", "Ports", "Repositories"}
+// homeScreens names rows 0 to 8 of the home list in usage data.
+var homeScreens = []string{"Updates", "Featured themes", "All themes", "Icon packs", "Search", "Apps", "Homebrew games", "Ports", "Repositories"}
 
 func (s *store) home() {
 	l := ui.List{}
@@ -139,18 +140,20 @@ func (s *store) home() {
 			case 3:
 				s.iconPacks()
 			case 4:
-				s.appList()
+				s.search()
 			case 5:
-				s.homebrew()
+				s.appList()
 			case 6:
-				s.ports()
+				s.homebrew()
 			case 7:
-				s.repos()
+				s.ports()
 			case 8:
-				s.scr.About(s.input, appName)
+				s.repos()
 			case 9:
-				s.scr.Appearance(s.input)
+				s.scr.About(s.input, appName)
 			case 10:
+				s.scr.Appearance(s.input)
+			case 11:
 				s.scr.Analytics(s.input, appName)
 			}
 		default:
@@ -235,6 +238,45 @@ func (s *store) iconPacks() {
 		return
 	}
 	s.browse("Icon packs", "icons", list)
+}
+
+// search asks for part of a name and lists the themes and icon packs
+// whose names have it.
+func (s *store) search() {
+	q, ok := s.scr.Prompt(s.input, "Search", "", "part of a theme or icon pack name", false)
+	if q = strings.TrimSpace(q); !ok || q == "" {
+		return
+	}
+	all, err := s.load("Search", func() ([]Item, error) {
+		themes, err := s.f.Themes(s.src)
+		if err != nil {
+			return nil, err
+		}
+		icons, _ := s.f.IconPacks(s.src)
+		return append(themes, icons...), nil
+	})
+	if err != nil {
+		s.scr.Notice(s.input, "Search", "Couldn't load the themes: "+tnet.Explain(err).Error())
+		return
+	}
+	list := named(all, q)
+	if len(list) == 0 {
+		s.scr.Notice(s.input, "No matches", "No theme or icon pack has “"+q+"” in its name.")
+		return
+	}
+	s.browse("“"+q+"”", "search", list)
+}
+
+// named keeps the items whose names contain q, ignoring case.
+func named(list []Item, q string) []Item {
+	q = strings.ToLower(q)
+	var out []Item
+	for _, it := range list {
+		if strings.Contains(strings.ToLower(it.Name), q) {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // thumb returns the item's list thumbnail, loading it in the background.
