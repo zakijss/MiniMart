@@ -95,6 +95,7 @@ func homeItems() []ui.Item {
 		{Label: "Homebrew games", Sub: "Free games their authors let you download", Icon: "play", Chevron: true},
 		{Label: "Ports", Sub: "PC games ported to the Miyoo", Icon: "dice", Chevron: true},
 		{Label: "Repositories", Sub: "Where the store looks; add your own", Icon: "server", Chevron: true},
+		ui.AboutItem(appName),
 		ui.AppearanceItem(),
 		ui.AnalyticsItem(appName),
 	}
@@ -143,8 +144,10 @@ func (s *store) home() {
 			case 7:
 				s.repos()
 			case 8:
-				s.scr.Appearance(s.input)
+				s.scr.About(s.input, appName)
 			case 9:
+				s.scr.Appearance(s.input)
+			case 10:
 				s.scr.Analytics(s.input, appName)
 			}
 		default:
