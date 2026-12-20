@@ -458,6 +458,7 @@ func (s *store) install(it Item) error {
 }
 
 // progress runs work, showing a progress bar fed by the callback it gets.
+// Presses made meanwhile are dropped, so none acts on the screen after it.
 func (s *store) progress(title, name string, work func(func(int64, int64)) error) error {
 	var mu sync.Mutex
 	var done, total int64
@@ -472,6 +473,7 @@ func (s *store) progress(title, name string, work func(func(int64, int64)) error
 	// the speed over the last second or so, for the label
 	var rate float64
 	lastD, lastT := int64(0), time.Now()
+	in := s.input
 	for {
 		mu.Lock()
 		d, t := done, total
@@ -493,8 +495,27 @@ func (s *store) progress(title, name string, work func(func(int64, int64)) error
 		sc.Present()
 		select {
 		case err := <-errc:
+			drain(s.input)
 			return err
+		case _, ok := <-in:
+			if !ok {
+				in = nil
+			}
 		case <-time.After(150 * time.Millisecond):
+		}
+	}
+}
+
+// drain drops the presses waiting in input, until none comes for 30 ms.
+func drain(input <-chan ui.Event) {
+	for {
+		select {
+		case _, ok := <-input:
+			if !ok {
+				return
+			}
+		case <-time.After(30 * time.Millisecond):
+			return
 		}
 	}
 }
