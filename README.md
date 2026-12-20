@@ -48,6 +48,10 @@ A port of a commercial game is only the engine. MiniMart never downloads game da
 
 </details>
 
+## Privacy
+
+Usage data is off unless you turn it on: MiniMart asks once on first run, and **the home list > Usage data** changes it later. When on, it sends a random install ID (shared by the MiniDeck apps on the card), the app's name and version, the device model and Onion version, and which screens you open and for how long. It never sends what you browse, install or remove, or your repositories. The server takes your country from the request and does not store your IP address. The data passes through Cloudflare on its way to the developer's server.
+
 ## Building
 
 ```sh

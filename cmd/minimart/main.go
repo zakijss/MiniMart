@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zakijss/minideck/analytics"
 	"github.com/zakijss/minideck/appdir"
 	"github.com/zakijss/minideck/cache"
 	"github.com/zakijss/minideck/tnet"
@@ -43,14 +44,20 @@ func main() {
 		log.Fatal(err)
 	}
 	defer scr.Close()
+	analytics.Start(appName)
+	defer analytics.Close()
 	c := cache.New(filepath.Join(appdir.Dir(), "cache"))
 	go c.Prune(60 << 20)
 	s := &store{scr: scr, input: ui.Input(), f: &fetcher{http: tnet.Client(20 * time.Second), cache: c},
 		poke: make(chan struct{}, 1), thumbs: map[string]image.Image{}, loading: map[string]bool{}, sem: make(chan struct{}, 2),
 		src: LoadSources()}
+	scr.AskAnalytics(s.input, appName)
 	s.checkInBackground(time.Now())
 	s.home()
 }
+
+// appName is the app's name in usage data (see minideck/analytics).
+const appName = "MiniMart"
 
 func (s *store) redraw() {
 	select {
@@ -76,7 +83,7 @@ func (s *store) next() (ui.Event, bool) {
 	}
 }
 
-// homeItems is the home list. Appearance is last; its row is built again
+// homeItems is the home list. Appearance and Usage data are last; the Appearance row is built again
 // for every frame, so it shows the look in use.
 func homeItems() []ui.Item {
 	return []ui.Item{
@@ -89,12 +96,17 @@ func homeItems() []ui.Item {
 		{Label: "Ports", Sub: "PC games ported to the Miyoo", Icon: "dice", Chevron: true},
 		{Label: "Repositories", Sub: "Where the store looks; add your own", Icon: "server", Chevron: true},
 		ui.AppearanceItem(),
+		ui.AnalyticsItem(appName),
 	}
 }
+
+// homeScreens names rows 0 to 7 of the home list in usage data.
+var homeScreens = []string{"Updates", "Featured themes", "All themes", "Icon packs", "Apps", "Homebrew games", "Ports", "Repositories"}
 
 func (s *store) home() {
 	l := ui.List{}
 	for {
+		analytics.Screen("Home")
 		l.Items = homeItems()
 		sc := s.scr
 		free, _ := spaceText(0)
@@ -112,6 +124,9 @@ func (s *store) home() {
 		case ui.Select:
 			s.scr.Appearance(s.input)
 		case ui.A:
+			if l.Sel < len(homeScreens) {
+				analytics.Screen(homeScreens[l.Sel])
+			}
 			switch l.Sel {
 			case 0:
 				s.updates()
@@ -129,6 +144,8 @@ func (s *store) home() {
 				s.repos()
 			case 8:
 				s.scr.Appearance(s.input)
+			case 9:
+				s.scr.Analytics(s.input, appName)
 			}
 		default:
 			handle(&l, ev)

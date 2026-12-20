@@ -55,15 +55,15 @@ func TestSelectOpensAppearance(t *testing.T) {
 	wantLookChanged(t, start, path)
 }
 
-// The home list ends with Appearance, and choosing it opens the screen.
+// The home list ends with Appearance and Usage data, and choosing it opens the screen.
 func TestHomeOpensAppearance(t *testing.T) {
-	if items := homeItems(); items[len(items)-1].Label != "Appearance" {
-		t.Fatalf("home ends with %+v", items[len(items)-1])
+	if items := homeItems(); items[len(items)-2].Label != "Appearance" || items[len(items)-1].Label != "Usage data" {
+		t.Fatalf("home ends with %+v", items[len(items)-2:])
 	}
 	scr, path := lookScreen(t)
 	start := ui.CurrentAppearance()
-	// UP from the first row wraps to the last
-	s := &store{scr: scr, input: presses(ui.Up, ui.A, ui.Right, ui.B, ui.B), poke: make(chan struct{}, 1)}
+	// UP from the first row wraps to the last; Appearance is one above it
+	s := &store{scr: scr, input: presses(ui.Up, ui.Up, ui.A, ui.Right, ui.B, ui.B), poke: make(chan struct{}, 1)}
 	s.home()
 	wantLookChanged(t, start, path)
 }
