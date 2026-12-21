@@ -6,6 +6,23 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Usage data, off unless you turn it on: asked once on first run, with a row in the home list to change it. When on, it sends a random install ID, the app's name and version, the device model and Onion version, and which screens you open and for how long. The data passes through Cloudflare; the server keeps the country and not your address. The README's Privacy section says the same.
+- An About screen (the home list) with the release, device, Onion version and free memory.
+- Search on the home screen finds themes and icon packs by part of their name.
+- B cancels a download in progress, leaving nothing half-installed; during Updates it stops the rest too.
+
+### Changed
+
+- Icon packs are unpacked in a staging folder and replace the installed pack whole.
+
+### Fixed
+
+- A port that failed to unpack is no longer recorded as installed.
+- Presses made during an install are dropped instead of acting on the next screen.
+- Partial downloads left by a power cut are deleted when MiniMart starts.
+
 ## [1.7.1] - 2026-12-07
 
 ### Fixed
